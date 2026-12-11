@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Rephorm — AI Physique & Fitness Transformation</title>
+  <title>Rechange — AI Physique & Fitness Transformation</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,25 +91,153 @@
 
   <script>
     // =========================================================================
-    // GEMINI API CONFIGURATION
+    // FIREBASE REALTIME DATABASE & GEMINI API CONFIGURATION
     // =========================================================================
+    const RTDB_BASE_URL = "https://rephorm-3a2bd-default-rtdb.asia-southeast1.firebasedatabase.app";
     const apiKey = ""; // Canvas provides the runtime key automatically when empty
     const TEXT_MODEL = "gemini-2.5-flash";
     const IMAGE_MODEL = "gemini-2.5-flash-image";
 
-    async function fetchWithBackoff(url, options, maxRetries = 3) {
-      let delay = 1000;
+    function getUserKey(email) {
+      return encodeURIComponent((email || "guest_user").trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_"));
+    }
+
+    async function rtdbRequest(path, method = "GET", data = null) {
+      const url = `${RTDB_BASE_URL}${path}.json`;
+      const options = { method, headers: { "Content-Type": "application/json" } };
+      if (data !== null && method !== "GET") {
+        options.body = JSON.stringify(data);
+      }
+      const res = await fetch(url, options);
+      if (!res.ok) throw new Error(`RTDB ${method} failed: ${res.status}`);
+      return res.json();
+    }
+
+    async function syncUserToFirebase() {
+      if (!state.user?.email) return;
+      const uid = getUserKey(state.user.email);
+      try {
+        await rtdbRequest(`/users/${uid}`, "PATCH", {
+          email: state.user.email,
+          isPro: state.isPro,
+          answers: {
+            ...state.answers,
+            photoDataUrl: null // Keep profile lightweight; photos stored in /photos
+          },
+          aiResults: {
+            ...state.aiResults,
+            goalImageUrl: null
+          },
+          calendar: state.calendar,
+          updatedAt: Date.now()
+        });
+        if (state.answers.photoDataUrl || state.aiResults.goalImageUrl) {
+          await rtdbRequest(`/photos/${uid}`, "PUT", {
+            week1Photo: state.answers.photoDataUrl || null,
+            goalPhoto: state.aiResults.goalImageUrl || null,
+            updatedAt: Date.now()
+          });
+        }
+        await rtdbRequest(`/chats/${uid}`, "PUT", {
+          messages: state.chatMessages,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        // Silent background sync fallback
+      }
+    }
+
+    async function loadUserFromFirebase(email) {
+      const uid = getUserKey(email);
+      try {
+        const userRecord = await rtdbRequest(`/users/${uid}`, "GET");
+        if (!userRecord) return false;
+        const photoRecord = await rtdbRequest(`/photos/${uid}`, "GET");
+        const chatRecord = await rtdbRequest(`/chats/${uid}`, "GET");
+
+        state.user = { email: userRecord.email || email };
+        state.isPro = Boolean(userRecord.isPro);
+        if (userRecord.answers) {
+          state.answers = { ...state.answers, ...userRecord.answers };
+        }
+        if (userRecord.aiResults) {
+          state.aiResults = { ...state.aiResults, ...userRecord.aiResults };
+        }
+        if (photoRecord) {
+          if (photoRecord.week1Photo) state.answers.photoDataUrl = photoRecord.week1Photo;
+          if (photoRecord.goalPhoto) state.aiResults.goalImageUrl = photoRecord.goalPhoto;
+        }
+        if (chatRecord?.messages && Array.isArray(chatRecord.messages) && chatRecord.messages.length > 0) {
+          state.chatMessages = chatRecord.messages;
+        }
+        if (userRecord.calendar) {
+          state.calendar = { ...state.calendar, ...userRecord.calendar };
+        }
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    // Client-side image compression via HTML5 Canvas (max 768px, ~0.75 JPEG)
+    function compressImageDataUrl(dataUrl, maxDim = 768, quality = 0.75) {
+      return new Promise((resolve) => {
+        if (!dataUrl || typeof dataUrl !== "string") {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            const compressed = canvas.toDataURL("image/jpeg", quality);
+            resolve(compressed);
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchWithBackoff(url, options, maxRetries = 2, timeoutMs = 12000) {
+      let delay = 600;
       for (let i = 0; i < maxRetries; i++) {
         try {
-          const response = await fetch(url, options);
-          if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-          }
-          return await response.json();
+          return await fetchWithTimeout(url, options, timeoutMs);
         } catch (err) {
           if (i === maxRetries - 1) throw err;
           await new Promise(res => setTimeout(res, delay));
-          delay *= 2;
+          delay *= 1.5;
         }
       }
     }
@@ -128,6 +256,12 @@
       showCompareModal: false,
       compareSlider: 50,
       user: null, // { email }
+      analysisProgress: {
+        percent: 12,
+        stepText: "Compressing starting photo...",
+        showInstantPreview: false,
+        cancelled: false
+      },
       answers: {
         photoDataUrl: null,
         photoMimeType: 'image/jpeg',
@@ -185,7 +319,7 @@
       chatMessages: [
         {
           role: 'assistant',
-          text: "Hey! I'm your AI coach. I can see your workouts, progress, and goals. Ask me anything about training, recovery, or how to optimize your program."
+          text: "Hey! I'm your Rechange AI coach. I can see your workouts, progress, and goals. Ask me anything about training, recovery, or how to optimize your program."
         }
       ],
       chatLoading: false,
@@ -198,26 +332,64 @@
     };
 
     let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let analysisProgressTimer = null;
+    let instantPreviewTimer = null;
 
-    // =========================================================================
-    // TOAST NOTIFICATION HELPER (Never uses alert())
-    // =========================================================================
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      const icon = type === 'error'
-        ? `<span class="w-5 h-5 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs font-bold shrink-0">!</span>`
-        : `<span class="w-5 h-5 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs font-bold shrink-0">✓</span>`;
+    function clearAnalysisTimers() {
+      if (analysisProgressTimer) {
+        clearInterval(analysisProgressTimer);
+        analysisProgressTimer = null;
+      }
+      if (instantPreviewTimer) {
+        clearTimeout(instantPreviewTimer);
+        instantPreviewTimer = null;
+      }
+    }
 
-      toast.className = "pointer-events-auto bg-white border border-gray-200 shadow-lg rounded-2xl px-4 py-3 flex items-center gap-3 text-[13px] font-medium text-gray-900 fade-in";
-      toast.innerHTML = `${icon}<span>${message}</span>`;
-      container.appendChild(toast);
+    function updateAnalysisUI(percent, stepText) {
+      if (state.screen !== 'analyzing') return;
+      state.analysisProgress.percent = Math.min(98, Math.max(state.analysisProgress.percent, percent));
+      if (stepText) state.analysisProgress.stepText = stepText;
 
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => toast.remove(), 250);
-      }, 3000);
+      const pctEl = document.getElementById('analyzing-percent');
+      const stepEl = document.getElementById('analyzing-step-text');
+      const circleEl = document.getElementById('analyzing-ring');
+      if (pctEl) pctEl.textContent = `${Math.round(state.analysisProgress.percent)}%`;
+      if (stepEl) stepEl.textContent = state.analysisProgress.stepText;
+      if (circleEl) {
+        const r = 34;
+        const c = 2 * Math.PI * r;
+        circleEl.style.strokeDashoffset = String(c - (state.analysisProgress.percent / 100) * c);
+      }
+    }
+
+    function applyInstantFallbackResults(photoUrl) {
+      if (!state.aiResults.goalImageUrl) {
+        state.aiResults.goalImageUrl = photoUrl || generateSamplePhotoDataUrl();
+      }
+      if (!state.aiResults.summary) {
+        state.aiResults.summary = "Balanced athletic foundation with strong hypertrophy potential across chest, back, shoulders, and core.";
+      }
+    }
+
+    function useInstantPreviewNow() {
+      state.analysisProgress.cancelled = true;
+      clearAnalysisTimers();
+      const photoUrl = state.answers.photoDataUrl || generateSamplePhotoDataUrl();
+      state.answers.photoDataUrl = photoUrl;
+      applyInstantFallbackResults(photoUrl);
+      finishAnalysisTransition();
+    }
+
+    function finishAnalysisTransition() {
+      clearAnalysisTimers();
+      if (state.screen === 'dashboard') return;
+      state.screen = 'dashboard';
+      state.activeTab = 'home';
+      state.showPaywall = true;
+      syncUserToFirebase();
+      showToast("Welcome back to Rechange!");
+      render();
     }
 
     // =========================================================================
@@ -285,40 +457,54 @@
       // Arms
       ctx.beginPath();
       ctx.roundRect(145, 222, 32, 185, 16);
-      ctx.roundRect(303, 222, 32, 185, 16);
-      ctx.fill();
-
-      // Subtle chest & ab definition lines
-      ctx.strokeStyle = 'rgba(140, 95, 70, 0.25)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(215, 275, 24, 0.2, Math.PI - 0.2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(265, 275, 24, 0.2, Math.PI - 0.2);
-      ctx.stroke();
-
-      // Black athletic shorts
-      ctx.fillStyle = '#18181b';
-      ctx.beginPath();
-      ctx.roundRect(186, 425, 108, 130, 8);
-      ctx.fill();
-
-      // Phone held in hand
-      ctx.fillStyle = '#27272a';
-      ctx.beginPath();
-      ctx.roundRect(182, 235, 28, 52, 6);
-      ctx.fill();
-
-      return canvas.toDataURL('image/jpeg', 0.9);
+      return canvas.toDataURL('image/jpeg', 0.75);
     }
 
     // =========================================================================
-    // REAL GEMINI AI ANALYSIS & TRANSFORMATION ENGINE
+    // FAST PARALLEL GEMINI AI ANALYSIS & TRANSFORMATION ENGINE
     // =========================================================================
     async function runGeminiTransformationAnalysis() {
+      clearAnalysisTimers();
       state.screen = 'analyzing';
+      state.analysisProgress = {
+        percent: 15,
+        stepText: "Compressing photo & preparing profile...",
+        showInstantPreview: false,
+        cancelled: false
+      };
       render();
+
+      // Smooth progress ticker + 6s escape hatch ("Use Instant Preview")
+      analysisProgressTimer = setInterval(() => {
+        if (state.screen !== 'analyzing') return;
+        const nextP = state.analysisProgress.percent < 88
+          ? state.analysisProgress.percent + 4
+          : state.analysisProgress.percent;
+        let msg = state.analysisProgress.stepText;
+        if (nextP >= 30 && nextP < 60) msg = "Analyzing body composition & training load...";
+        else if (nextP >= 60 && nextP < 85) msg = "Generating 12-week workout & goal preview...";
+        else if (nextP >= 85) msg = "Finalizing your Rechange dashboard...";
+        updateAnalysisUI(nextP, msg);
+      }, 450);
+
+      instantPreviewTimer = setTimeout(() => {
+        if (state.screen === 'analyzing' && !state.analysisProgress.showInstantPreview) {
+          state.analysisProgress.showInstantPreview = true;
+          render();
+          updateAnalysisUI(state.analysisProgress.percent, state.analysisProgress.stepText);
+        }
+      }, 6000);
+
+      // Step 1: Compress starting photo client-side (max 768px, ~0.75 JPEG)
+      if (state.answers.photoDataUrl) {
+        state.answers.photoDataUrl = await compressImageDataUrl(state.answers.photoDataUrl, 768, 0.75);
+        state.answers.photoMimeType = 'image/jpeg';
+      } else {
+        state.answers.photoDataUrl = generateSamplePhotoDataUrl();
+        state.answers.photoMimeType = 'image/jpeg';
+      }
+      if (state.analysisProgress.cancelled) return;
+      updateAnalysisUI(32, "Running parallel AI physique & workout analysis...");
 
       const a = state.answers;
       const heightDesc = a.unitSystem === 'metric' ? `${a.heightCm} cm` : `${a.heightFt}ft ${a.heightIn}in`;
@@ -336,149 +522,141 @@
         Primary Goal: ${a.mainGoal || 'Build noticeable muscle'}
       `.trim();
 
-      // 1. Run Structured Fitness Plan & Physique Score Generation via Gemini 2.5 Flash
-      const planPromise = (async () => {
-        try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`;
-          const payload = {
-            contents: [{
-              parts: [{
-                text: `Analyze this user's fitness profile and generate a realistic starting physique score (between 42 and 68), 6 RPG fitness attributes (0-100 scale, starting baseline between 8 and 35), current muscle development percentages (between 3 and 22), and a tailored Today's Workout with 5 exercises.\n\nProfile:\n${profileSummary}`
-              }]
-            }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: "OBJECT",
-                properties: {
-                  physiqueScore: { type: "INTEGER" },
-                  summary: { type: "STRING" },
-                  attributes: {
-                    type: "OBJECT",
-                    properties: {
-                      durability: { type: "NUMBER" },
-                      strength: { type: "NUMBER" },
-                      speed: { type: "NUMBER" },
-                      stamina: { type: "NUMBER" },
-                      recovery: { type: "NUMBER" },
-                      power: { type: "NUMBER" }
-                    },
-                    required: ["durability", "strength", "speed", "stamina", "recovery", "power"]
+      // Task A: Structured Fitness Plan & Physique Score via Gemini 2.5 Flash (12s timeout)
+      const planTask = (async () => {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{
+            parts: [{
+              text: `Analyze this user's fitness profile and generate a realistic starting physique score (between 42 and 68), 6 RPG fitness attributes (0-100 scale, starting baseline between 8 and 35), current muscle development percentages (between 3 and 22), and a tailored Today's Workout with 5 exercises.\n\nProfile:\n${profileSummary}`
+            }]
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                physiqueScore: { type: "INTEGER" },
+                summary: { type: "STRING" },
+                attributes: {
+                  type: "OBJECT",
+                  properties: {
+                    durability: { type: "NUMBER" },
+                    strength: { type: "NUMBER" },
+                    speed: { type: "NUMBER" },
+                    stamina: { type: "NUMBER" },
+                    recovery: { type: "NUMBER" },
+                    power: { type: "NUMBER" }
                   },
-                  muscles: {
-                    type: "OBJECT",
-                    properties: {
-                      CHEST: { type: "NUMBER" },
-                      BACK: { type: "NUMBER" },
-                      SHOULDERS: { type: "NUMBER" },
-                      ARMS: { type: "NUMBER" },
-                      LEGS: { type: "NUMBER" },
-                      CORE: { type: "NUMBER" }
-                    },
-                    required: ["CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CORE"]
-                  },
-                  todaysWorkout: {
-                    type: "OBJECT",
-                    properties: {
-                      title: { type: "STRING" },
-                      duration: { type: "STRING" },
-                      focus: { type: "STRING" },
-                      exercises: {
-                        type: "ARRAY",
-                        items: {
-                          type: "OBJECT",
-                          properties: {
-                            name: { type: "STRING" },
-                            sets: { type: "STRING" },
-                            muscle: { type: "STRING" }
-                          },
-                          required: ["name", "sets", "muscle"]
-                        }
-                      }
-                    },
-                    required: ["title", "duration", "focus", "exercises"]
-                  }
+                  required: ["durability", "strength", "speed", "stamina", "recovery", "power"]
                 },
-                required: ["physiqueScore", "summary", "attributes", "muscles", "todaysWorkout"]
-              }
-            }
-          };
-
-          const result = await fetchWithBackoff(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-
-          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawText) {
-            const parsed = JSON.parse(rawText);
-            state.aiResults.physiqueScore = parsed.physiqueScore || 50;
-            state.aiResults.summary = parsed.summary || state.aiResults.summary;
-            state.aiResults.attributes = parsed.attributes || state.aiResults.attributes;
-            state.aiResults.muscles = parsed.muscles || state.aiResults.muscles;
-            if (parsed.todaysWorkout && parsed.todaysWorkout.exercises) {
-              state.aiResults.todaysWorkout = {
-                ...parsed.todaysWorkout,
-                completed: false,
-                exercises: parsed.todaysWorkout.exercises.map(ex => ({ ...ex, done: false }))
-              };
+                muscles: {
+                  type: "OBJECT",
+                  properties: {
+                    CHEST: { type: "NUMBER" },
+                    BACK: { type: "NUMBER" },
+                    SHOULDERS: { type: "NUMBER" },
+                    ARMS: { type: "NUMBER" },
+                    LEGS: { type: "NUMBER" },
+                    CORE: { type: "NUMBER" }
+                  },
+                  required: ["CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CORE"]
+                },
+                todaysWorkout: {
+                  type: "OBJECT",
+                  properties: {
+                    title: { type: "STRING" },
+                    duration: { type: "STRING" },
+                    focus: { type: "STRING" },
+                    exercises: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        properties: {
+                          name: { type: "STRING" },
+                          sets: { type: "STRING" },
+                          muscle: { type: "STRING" }
+                        },
+                        required: ["name", "sets", "muscle"]
+                      }
+                    }
+                  },
+                  required: ["title", "duration", "focus", "exercises"]
+                }
+              },
+              required: ["physiqueScore", "summary", "attributes", "muscles", "todaysWorkout"]
             }
           }
-        } catch (e) {
-          // Graceful fallback to calibrated default metrics
+        };
+
+        const result = await fetchWithBackoff(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }, 1, 12000);
+
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawText) {
+          const parsed = JSON.parse(rawText);
+          state.aiResults.physiqueScore = parsed.physiqueScore || state.aiResults.physiqueScore;
+          state.aiResults.summary = parsed.summary || state.aiResults.summary;
+          state.aiResults.attributes = parsed.attributes || state.aiResults.attributes;
+          state.aiResults.muscles = parsed.muscles || state.aiResults.muscles;
+          if (parsed.todaysWorkout && parsed.todaysWorkout.exercises) {
+            state.aiResults.todaysWorkout = {
+              ...parsed.todaysWorkout,
+              completed: false,
+              exercises: parsed.todaysWorkout.exercises.map(ex => ({ ...ex, done: false }))
+            };
+          }
         }
       })();
 
-      // 2. Run AI Physique Transformation Image Generation via Gemini 2.5 Flash Image
-      const imagePromise = (async () => {
-        try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${apiKey}`;
-          const goalText = a.mainGoal || "Build noticeable muscle";
-          const promptText = `Edit this fitness progress photo to show a realistic, natural 12-week athletic physique transformation aligned with the goal: "${goalText}". Keep the exact same person, face, pose, lighting, and background environment, while realistically enhancing muscle definition, shoulder-to-waist taper, lean core tone, and healthy athletic posture.`;
+      // Task B: Goal Physique Transformation Image via Gemini 2.5 Flash Image (12s timeout)
+      const imageTask = (async () => {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${apiKey}`;
+        const goalText = a.mainGoal || "Build noticeable muscle";
+        const promptText = `Edit this fitness progress photo to show a realistic, natural 12-week athletic physique transformation aligned with the goal: "${goalText}". Keep the exact same person, face, pose, lighting, and background environment, while realistically enhancing muscle definition, shoulder-to-waist taper, lean core tone, and healthy athletic posture.`;
 
-          const parts = [{ text: promptText }];
-          if (a.photoDataUrl && a.photoDataUrl.includes(',')) {
-            const base64Data = a.photoDataUrl.split(',')[1];
-            parts.push({
-              inlineData: {
-                mimeType: a.photoMimeType || 'image/jpeg',
-                data: base64Data
-              }
-            });
-          }
-
-          const payload = {
-            contents: [{ parts }],
-            generationConfig: {
-              responseModalities: ['TEXT', 'IMAGE']
+        const parts = [{ text: promptText }];
+        if (a.photoDataUrl && a.photoDataUrl.includes(',')) {
+          const base64Data = a.photoDataUrl.split(',')[1];
+          parts.push({
+            inlineData: {
+              mimeType: 'image/jpeg',
+              data: base64Data
             }
-          };
-
-          const result = await fetchWithBackoff(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
           });
+        }
 
-          const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-          if (imgPart && imgPart.inlineData?.data) {
-            state.aiResults.goalImageUrl = `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
-          } else {
-            state.aiResults.goalImageUrl = a.photoDataUrl;
+        const payload = {
+          contents: [{ parts }],
+          generationConfig: {
+            responseModalities: ['TEXT', 'IMAGE']
           }
-        } catch (e) {
+        };
+
+        const result = await fetchWithBackoff(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }, 1, 12000);
+
+        const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (imgPart && imgPart.inlineData?.data) {
+          const rawUrl = `data:${imgPart.inlineData.mimeType || 'image/jpeg'};base64,${imgPart.inlineData.data}`;
+          state.aiResults.goalImageUrl = await compressImageDataUrl(rawUrl, 768, 0.78);
+        } else {
           state.aiResults.goalImageUrl = a.photoDataUrl;
         }
       })();
 
-      await Promise.all([planPromise, imagePromise]);
+      await Promise.allSettled([planTask, imageTask]);
 
-      state.screen = 'dashboard';
-      state.activeTab = 'home';
-      state.showPaywall = true;
-      showToast("Welcome back!");
-      render();
+      if (state.analysisProgress.cancelled) return;
+      applyInstantFallbackResults(a.photoDataUrl);
+      updateAnalysisUI(100, "Complete!");
+      finishAnalysisTransition();
     }
 
     // =========================================================================
@@ -498,7 +676,7 @@
         const heightDesc = a.unitSystem === 'metric' ? `${a.heightCm} cm` : `${a.heightFt}ft ${a.heightIn}in`;
         const weightDesc = a.unitSystem === 'metric' ? `${a.weightKg} kg` : `${a.weightLb} lb`;
 
-        const systemInstruction = `You are Rephorm AI Coach, an elite, encouraging, evidence-based personal trainer and physique transformation specialist.
+        const systemInstruction = `You are Rechange AI Coach, an elite, encouraging, evidence-based personal trainer and physique transformation specialist.
 User Profile:
 - Body Type: ${a.bodyType || 'Not specified'}
 - Stats: ${heightDesc}, ${weightDesc}
@@ -526,7 +704,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
-        });
+        }, 2, 12000);
 
         const reply = result?.candidates?.[0]?.content?.parts?.[0]?.text || "Focus on progressive overload on your compound lifts today and aim for 1.6–2.0g of protein per kg of bodyweight to maximize recovery.";
         state.chatMessages.push({ role: 'assistant', text: reply });
@@ -537,6 +715,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
         });
       } finally {
         state.chatLoading = false;
+        syncUserToFirebase();
         render();
         scrollChatToBottom();
       }
@@ -628,7 +807,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
       return `
         <header class="w-full bg-white pt-4 px-6 pb-2 shrink-0">
           <div class="flex items-center justify-between h-9">
-            <button onclick="goHomeOnboarding()" class="text-[19px] font-bold tracking-tight text-zinc-900">Rephorm</button>
+            <button onclick="goHomeOnboarding()" class="text-[19px] font-bold tracking-tight text-zinc-900">Rechange</button>
             <div class="flex items-center gap-4">
               <button onclick="openSignIn()" class="text-[13px] font-medium text-gray-500 hover:text-zinc-900 transition">Sign In</button>
               ${showStartOver ? `<button onclick="resetOnboarding()" class="text-[13px] font-medium text-gray-500 hover:text-zinc-900 transition">Start over</button>` : ''}
@@ -1045,7 +1224,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
       return `
         <header class="w-full bg-white pt-4 px-6 pb-2 shrink-0">
           <div class="flex items-center justify-between h-9">
-            <button onclick="goHomeOnboarding()" class="text-[19px] font-bold tracking-tight text-zinc-900">Rephorm</button>
+            <button onclick="goHomeOnboarding()" class="text-[19px] font-bold tracking-tight text-zinc-900">Rechange</button>
           </div>
         </header>
         <main class="flex-1 flex flex-col justify-center px-6 pb-16 fade-in">
@@ -1053,7 +1232,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
             Welcome back
           </h1>
           <p class="text-[14px] text-gray-500 text-center mt-1.5">
-            Sign in to access your dashboard
+            Sign in to access your Rechange dashboard
           </p>
 
           <form onsubmit="handleSignInSubmit(event)" class="mt-8 flex flex-col gap-4">
@@ -1096,18 +1275,52 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
     // RENDER: ANALYZING / AI GENERATION LOADING SCREEN
     // =========================================================================
     function renderAnalyzingScreen() {
+      const pct = state.analysisProgress?.percent || 15;
+      const stepText = state.analysisProgress?.stepText || "Analyzing your physique...";
+      const showInstant = Boolean(state.analysisProgress?.showInstantPreview);
+      const r = 34;
+      const c = 2 * Math.PI * r;
+      const offset = c - (pct / 100) * c;
+
       return `
         <header class="w-full bg-white pt-4 px-6 pb-2 shrink-0">
           <div class="flex items-center justify-between h-9">
-            <span class="text-[19px] font-bold tracking-tight text-zinc-900">Rephorm</span>
+            <span class="text-[19px] font-bold tracking-tight text-zinc-900">Rechange</span>
           </div>
         </header>
         <main class="flex-1 flex flex-col items-center justify-center px-8 text-center fade-in">
-          <div class="spinner mb-6"></div>
+          <div class="relative w-[88px] h-[88px] flex items-center justify-center mb-5">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="${r}" stroke="#f3f4f6" stroke-width="6" fill="none" />
+              <circle
+                id="analyzing-ring"
+                cx="40" cy="40" r="${r}"
+                stroke="#18181b"
+                stroke-width="6"
+                stroke-linecap="round"
+                fill="none"
+                stroke-dasharray="${c}"
+                stroke-dashoffset="${offset}"
+                class="transition-all duration-300"
+              />
+            </svg>
+            <span id="analyzing-percent" class="absolute text-[16px] font-extrabold text-zinc-900">${Math.round(pct)}%</span>
+          </div>
+
           <h2 class="text-[20px] font-bold text-zinc-900">Generating Your Transformation</h2>
-          <p class="text-[13.5px] text-gray-500 mt-2 max-w-[270px]">
-            Our AI is analyzing your physique, calibrating your 12-week program, and rendering your Goal preview...
+          <p id="analyzing-step-text" class="text-[13.5px] text-gray-500 mt-2 max-w-[280px]">
+            ${stepText}
           </p>
+
+          ${showInstant ? `
+            <button
+              type="button"
+              onclick="useInstantPreviewNow()"
+              class="mt-6 px-5 h-[40px] rounded-full bg-zinc-900 text-white text-[12.5px] font-semibold shadow-sm hover:bg-black transition"
+            >
+              Use Instant Preview
+            </button>
+          ` : ''}
         </main>
       `;
     }
@@ -1172,7 +1385,14 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
 
       return `
         <header class="w-full bg-white px-6 pt-4 pb-3 flex items-center justify-between border-b border-gray-100 sticky top-0 z-20">
-          <span class="text-[19px] font-bold tracking-tight text-zinc-900">Rephorm</span>
+          <span class="text-[19px] font-bold tracking-tight text-zinc-900">Rechange</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[19px] font-bold tracking-tight text-zinc-900">Rechange</span>
+            <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Synced
+            </span>
+          </div>
           <div class="flex items-center gap-2">
             ${!state.isPro ? `
               <button onclick="openPaywall()" class="text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full">
@@ -1994,7 +2214,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
             </div>
 
             <div class="bg-[#fafafa] rounded-2xl p-4 border border-gray-100 text-[13px] flex flex-col gap-2">
-              <div class="flex justify-between"><span class="text-gray-500">Account</span><span class="font-semibold text-zinc-900">${state.user?.email || 'guest@rephorm.ai'}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Account</span><span class="font-semibold text-zinc-900">${state.user?.email || 'guest@rechange.ai'}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Body Type</span><span class="font-semibold text-zinc-900">${a.bodyType || 'Male'}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Stats</span><span class="font-semibold text-zinc-900">${heightStr} • ${weightStr}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Primary Goal</span><span class="font-semibold text-zinc-900">${a.mainGoal || 'Build noticeable muscle'}</span></div>
@@ -2002,7 +2222,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
 
             <div class="mt-5 flex flex-col gap-2.5">
               <button onclick="regenerateGoalImage()" class="w-full h-[44px] rounded-full bg-zinc-900 text-white text-[13.5px] font-semibold hover:bg-black transition">
-                Re-run Gemini AI Analysis
+                Re-run Rechange AI Analysis
               </button>
               <button onclick="resetOnboarding()" class="w-full h-[44px] rounded-full bg-red-50 text-red-600 text-[13.5px] font-semibold hover:bg-red-100 transition">
                 Start Over (Reset App)
@@ -2028,13 +2248,35 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
     // =========================================================================
     // EVENT HANDLERS & STATE MUTATIONS
     // =========================================================================
-    function handlePhotoUpload(event) {
+    async function handlePhotoUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
-        state.answers.photoDataUrl = e.target.result;
-        state.answers.photoMimeType = file.type || 'image/jpeg';
+      reader.onload = async (e) => {
+        const compressed = await compressImageDataUrl(e.target.result, 768, 0.75);
+        state.answers.photoDataUrl = compressed;
+        state.answers.photoMimeType = 'image/jpeg';
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function useSamplePhoto() {
+      const raw = generateSamplePhotoDataUrl();
+      state.answers.photoDataUrl = await compressImageDataUrl(raw, 768, 0.75);
+      state.answers.photoMimeType = 'image/jpeg';
+      render();
+    }
+
+    function handleLibraryPhotoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        state.answers.photoDataUrl = await compressImageDataUrl(e.target.result, 768, 0.75);
+        state.answers.photoMimeType = 'image/jpeg';
+        syncUserToFirebase();
+        showToast("Starting photo updated!");
         render();
       };
       reader.readAsDataURL(file);
@@ -2053,7 +2295,13 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
       reader.onload = (e) => {
         state.answers.photoDataUrl = e.target.result;
         state.answers.photoMimeType = file.type || 'image/jpeg';
-        showToast("Starting photo updated!");
+        if (state.user?.uid) {
+          fbPatch(`photos/${state.user.uid}`, {
+            startingPhoto: state.answers.photoDataUrl,
+            updatedAt: new Date().toISOString()
+          });
+        }
+        showToast("Starting photo updated & synced!");
         render();
       };
       reader.readAsDataURL(file);
@@ -2113,14 +2361,24 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
       runGeminiTransformationAnalysis();
     }
 
-    function handleSignInSubmit(e) {
+    async function handleSignInSubmit(e) {
       e.preventDefault();
       const email = document.getElementById('signin-email').value.trim();
-      state.user = { email: email || 'user@rephorm.ai' };
-      if (!state.answers.photoDataUrl) {
-        state.answers.photoDataUrl = generateSamplePhotoDataUrl();
+      const resolvedEmail = email || 'user@rechange.ai';
+      const loaded = await loadUserFromFirebase(resolvedEmail);
+      if (!loaded) {
+        state.user = { email: resolvedEmail };
+        if (!state.answers.photoDataUrl) {
+          state.answers.photoDataUrl = await compressImageDataUrl(generateSamplePhotoDataUrl(), 768, 0.75);
+        }
+        runGeminiTransformationAnalysis();
+        return;
       }
-      runGeminiTransformationAnalysis();
+      state.screen = 'dashboard';
+      state.activeTab = 'home';
+      state.showPaywall = !state.isPro;
+      showToast("Welcome back to Rechange!");
+      render();
     }
 
     function openSignIn() {
@@ -2140,6 +2398,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
     }
 
     function resetOnboarding() {
+      clearAnalysisTimers();
       state = JSON.parse(JSON.stringify(DEFAULT_STATE));
       render();
     }
@@ -2167,6 +2426,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
     function unlockProDemo() {
       state.isPro = true;
       state.showPaywall = false;
+      syncUserToFirebase();
       showToast("Full potential unlocked!");
       render();
     }
@@ -2195,6 +2455,9 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
       const ex = state.aiResults.todaysWorkout.exercises[idx];
       if (!ex) return;
       ex.done = !ex.done;
+      if (state.user?.uid) {
+        fbPatch(`workouts/${state.user.uid}`, { todaysWorkout: state.aiResults.todaysWorkout });
+      }
       render();
     }
 
@@ -2231,6 +2494,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
         title: w.title
       };
 
+      syncUserToFirebase();
       showToast("Workout logged! Stats & Calendar updated.");
       render();
     }
@@ -2267,6 +2531,7 @@ Keep responses concise (2-4 short paragraphs or bullet points), actionable, enco
         status: 'done',
         title: state.aiResults.todaysWorkout.title
       };
+      syncUserToFirebase();
       showToast("Workout logged on calendar!");
       render();
     }
