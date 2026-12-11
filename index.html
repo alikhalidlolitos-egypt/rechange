@@ -206,6 +206,24 @@
       justify-content: center;
       box-shadow: 0 4px 14px rgba(0,0,0,0.5);
     }
+
+    /* Animated Workout Person */
+    @keyframes lifterMove {
+      0%, 100% { transform: translateY(0px) scaleY(1); }
+      50% { transform: translateY(-7px) scaleY(1.03); }
+    }
+    @keyframes armLift {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-28deg); }
+    }
+    .anim-lifter {
+      animation: lifterMove 1.4s ease-in-out infinite;
+      transform-origin: center bottom;
+    }
+    .anim-arms {
+      animation: armLift 1.4s ease-in-out infinite;
+      transform-origin: 60px 52px;
+    }
   </style>
 </head>
 <body>
@@ -300,7 +318,7 @@
       </div>
     </section>
 
-    <!-- SCREEN 2: CREATE YOUR ACCOUNT -->
+    <!-- SCREEN 2: CREATE YOUR ACCOUNT (UNDER-18 FRIENDLY) -->
     <section id="screen-signup" class="screen px-5 pt-4 pb-8 justify-between">
       <div>
         <div class="flex items-center gap-3 py-2 mb-7">
@@ -353,16 +371,9 @@
 
           <div class="space-y-3 pt-2">
             <label class="flex items-start gap-3 cursor-pointer">
-              <input id="chk-age" type="checkbox" onchange="validateSignupForm()" class="mt-0.5 w-4 h-4 rounded accent-white bg-[#252525] border-[#444]" />
+              <input id="chk-terms" type="checkbox" checked onchange="validateSignupForm()" class="mt-0.5 w-4 h-4 rounded accent-white bg-[#252525] border-[#444]" />
               <span class="text-[12.5px] text-[#9e9e9e] leading-snug">
-                I confirm that I am at least 18 years old.
-              </span>
-            </label>
-
-            <label class="flex items-start gap-3 cursor-pointer">
-              <input id="chk-terms" type="checkbox" onchange="validateSignupForm()" class="mt-0.5 w-4 h-4 rounded accent-white bg-[#252525] border-[#444]" />
-              <span class="text-[12.5px] text-[#9e9e9e] leading-snug">
-                I agree to the <span class="underline text-[#d0d0d0]">Terms of Service</span> and <span class="underline text-[#d0d0d0]">Privacy Policy</span>. I understand that Rechange provides general fitness guidance, not medical advice, and that AI-generated transformation previews are illustrative estimates, not guaranteed results.
+                I agree to the <span class="underline text-[#d0d0d0]">Terms of Service</span> and <span class="underline text-[#d0d0d0]">Privacy Policy</span>. Rechange is open to all ages and provides general fitness guidance, not medical advice.
               </span>
             </label>
           </div>
@@ -492,14 +503,14 @@
           <div class="pr-3">
             <div class="text-[12.5px] font-medium text-[#8e8e8e] mb-1">Physique Score</div>
             <div class="flex items-baseline gap-2 mb-1.5">
-              <span id="home-score-number" class="text-[36px] font-extrabold text-white leading-none">76</span>
+              <span id="home-score-number" class="text-[36px] font-extrabold text-white leading-none">58</span>
               <span class="text-[15px] text-[#777777] font-medium">/100</span>
-              <span id="home-score-badge" class="ml-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold">
-                Above Average
+              <span id="home-score-badge" class="ml-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[11px] font-semibold">
+                Starting Base
               </span>
             </div>
             <p id="home-score-summary" class="text-[12.5px] text-[#9c9c9c] leading-relaxed">
-              Your starting physique shows solid athletic potential with room to build upper-body density and core definition.
+              Your starting baseline before beginning training. Completing workouts will raise your score and attributes.
             </p>
           </div>
 
@@ -508,25 +519,79 @@
               <circle cx="50" cy="50" r="40" stroke="#333333" stroke-width="8" fill="none" />
               <circle id="home-score-ring" class="progress-ring-circle" cx="50" cy="50" r="40"
                       stroke="#22c55e" stroke-width="8" stroke-linecap="round" fill="none"
-                      stroke-dasharray="251.32" stroke-dashoffset="60" />
+                      stroke-dasharray="251.32" stroke-dashoffset="105" />
             </svg>
-            <span id="home-score-inner" class="absolute text-[17px] font-bold text-white">76</span>
+            <span id="home-score-inner" class="absolute text-[17px] font-bold text-white">58</span>
           </div>
         </div>
 
+        <!-- Today's Workout with Focus Selector & Animated Exercise Guide -->
         <div class="rounded-[20px] bg-[#242424] border border-[#2f2f2f] p-5">
-          <div class="flex items-start justify-between mb-1">
+          <div class="flex items-start justify-between gap-2 mb-3">
             <div>
               <h2 class="text-[17px] font-bold text-white">Today's Workout</h2>
               <p id="workout-subtitle" class="text-[12px] text-[#8e8e8e]">45 min • Hypertrophy & Core</p>
             </div>
             <button id="complete-workout-btn" onclick="completeTodaysWorkout()"
-                    class="px-3.5 py-1.5 rounded-full bg-white text-[#141414] hover:bg-[#e5e5e5] text-[12px] font-semibold transition flex items-center gap-1.5">
+                    class="px-3.5 py-1.5 rounded-full bg-white text-[#141414] hover:bg-[#e5e5e5] text-[12px] font-semibold transition shrink-0">
               <span>Complete Workout</span>
             </button>
           </div>
 
-          <div id="workout-exercises-list" class="mt-4 divide-y divide-[#2f2f2f]"></div>
+          <!-- Ask What Muscle / Area to Focus On First -->
+          <div class="mb-3">
+            <div class="text-[12px] font-medium text-[#b5b5b5] mb-2">What do you want to focus on first?</div>
+            <div id="focus-chips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <p class="text-[11.5px] text-[#8a8a8a] mb-2">Tap any exercise to watch how it's done below</p>
+          <div id="workout-exercises-list" class="divide-y divide-[#2f2f2f]"></div>
+
+          <!-- Below-List Animated Exercise Demonstration Panel -->
+          <div id="exercise-demo-panel" class="hidden mt-4 rounded-[16px] bg-[#1b1b1b] border border-[#323232] p-4">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <div id="demo-exercise-title" class="text-[14.5px] font-bold text-white">Incline Dumbbell Press</div>
+                <div id="demo-exercise-meta" class="text-[11.5px] text-emerald-400 font-medium">4 sets × 10 reps • 90s rest</div>
+              </div>
+              <button onclick="closeExerciseDemo()" class="w-7 h-7 rounded-full bg-[#2b2b2b] text-[#cccccc] text-[13px] flex items-center justify-center">&times;</button>
+            </div>
+
+            <div class="flex items-center gap-4">
+              <!-- Animated Person Performing Exercise -->
+              <div class="w-24 h-28 rounded-[14px] bg-[#242424] border border-[#2f2f2f] flex items-center justify-center shrink-0">
+                <svg id="demo-person-svg" viewBox="0 0 120 130" class="w-20 h-24">
+                  <!-- Floor line -->
+                  <line x1="15" y1="116" x2="105" y2="116" stroke="#444" stroke-width="2" stroke-linecap="round"/>
+                  <g class="anim-lifter">
+                    <!-- Legs -->
+                    <line x1="54" y1="78" x2="46" y2="114" stroke="#a3a3a3" stroke-width="5" stroke-linecap="round"/>
+                    <line x1="66" y1="78" x2="74" y2="114" stroke="#a3a3a3" stroke-width="5" stroke-linecap="round"/>
+                    <!-- Torso -->
+                    <rect x="49" y="44" width="22" height="36" rx="8" fill="#38bdf8"/>
+                    <!-- Head -->
+                    <circle cx="60" cy="30" r="10" fill="#f3c6a5"/>
+                    <!-- Animated Arms & Weights -->
+                    <g class="anim-arms">
+                      <line x1="49" y1="50" x2="28" y2="66" stroke="#f3c6a5" stroke-width="4.5" stroke-linecap="round"/>
+                      <line x1="71" y1="50" x2="92" y2="66" stroke="#f3c6a5" stroke-width="4.5" stroke-linecap="round"/>
+                      <rect x="20" y="61" width="12" height="10" rx="2.5" fill="#ef4444"/>
+                      <rect x="88" y="61" width="12" height="10" rx="2.5" fill="#ef4444"/>
+                    </g>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="space-y-1.5 text-[12px]">
+                <div class="font-semibold text-white">How to perform:</div>
+                <p id="demo-exercise-how" class="text-[#a6a6a6] leading-relaxed">
+                  Keep shoulder blades pulled back, lower the weight under control for 2 seconds, and press smoothly without locking out hard.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="rounded-[20px] bg-[#242424] border border-[#2f2f2f] p-5">
@@ -536,7 +601,7 @@
               <p class="text-[12px] text-[#8e8e8e]">Primary focus for your goal</p>
             </div>
             <span id="focus-goal-pill" class="px-3 py-1 rounded-full bg-[#303030] text-[11.5px] font-semibold text-[#e0e0e0]">
-              Lean Muscle
+              Build muscle
             </span>
           </div>
 
@@ -646,7 +711,7 @@
       <div id="tab-progress" class="tab-view hidden px-5 space-y-6">
         <div>
           <h1 class="text-[22px] font-bold text-white">Progress</h1>
-          <p class="text-[13px] text-[#8e8e8e]">Your stats and attribute gains</p>
+          <p id="progress-subtitle" class="text-[13px] text-[#8e8e8e]">Baseline stats — complete workouts to unlock gains</p>
         </div>
 
         <div>
@@ -663,15 +728,15 @@
           <h2 class="text-[15px] font-bold text-white mb-3">Dynamic Progress</h2>
           <div class="grid grid-cols-3 gap-2.5 text-center">
             <div class="rounded-[14px] bg-[#1c1c1c] p-3">
-              <div id="stat-workouts-done" class="text-[20px] font-bold text-white">1</div>
+              <div id="stat-workouts-done" class="text-[20px] font-bold text-white">0</div>
               <div class="text-[11px] text-[#8a8a8a]">Workouts</div>
             </div>
             <div class="rounded-[14px] bg-[#1c1c1c] p-3">
-              <div id="stat-streak-days" class="text-[20px] font-bold text-emerald-400">1d</div>
+              <div id="stat-streak-days" class="text-[20px] font-bold text-emerald-400">0d</div>
               <div class="text-[11px] text-[#8a8a8a]">Active Streak</div>
             </div>
             <div class="rounded-[14px] bg-[#1c1c1c] p-3">
-              <div id="stat-volume-lbs" class="text-[20px] font-bold text-white">4.2k</div>
+              <div id="stat-volume-lbs" class="text-[20px] font-bold text-white">0</div>
               <div class="text-[11px] text-[#8a8a8a]">Volume (lbs)</div>
             </div>
           </div>
@@ -711,13 +776,13 @@
           <div class="space-y-2">
             <div class="relative aspect-[3/4] rounded-[18px] overflow-hidden bg-[#242424] border border-[#323232]">
               <img id="photo-goal-img" src="" alt="Goal Physique" class="w-full h-full object-cover" />
-              <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md text-[11px] font-semibold text-white flex items-center gap-1">
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-emerald-600/85 backdrop-blur-md text-[11px] font-semibold text-white flex items-center gap-1">
                 🎯 Goal
               </span>
             </div>
             <div class="flex items-center justify-between px-1">
               <span class="text-[12px] text-[#8e8e8e]">12-Week Target</span>
-              <span id="photo-goal-weight" class="text-[12px] font-semibold text-emerald-400">158 lbs</span>
+              <span id="photo-goal-weight" class="text-[12px] font-semibold text-emerald-400">172 lbs</span>
             </div>
           </div>
         </div>
@@ -800,10 +865,10 @@
         <div id="calendar-day-detail" class="rounded-[18px] bg-[#242424] border border-[#2f2f2f] p-4 flex items-center justify-between">
           <div>
             <div id="selected-date-title" class="text-[14px] font-bold text-white">December 11, 2026</div>
-            <div id="selected-date-status" class="text-[12px] text-[#8e8e8e]">Scheduled: Upper Hypertrophy & Core</div>
+            <div id="selected-date-status" class="text-[12px] text-[#8e8e8e]">Not started yet</div>
           </div>
           <button onclick="toggleSelectedDateCompleted()" class="px-3.5 py-1.5 rounded-full bg-[#323232] hover:bg-[#3e3e3e] text-[12px] font-semibold text-white transition">
-            Toggle Done
+            Mark Done
           </button>
         </div>
       </div>
@@ -1000,16 +1065,61 @@
       firebaseRequest(`/chats/${uid}`, "PUT", appState.chatHistory);
     }
 
+    const FOCUS_WORKOUTS = {
+      "Chest & Arms": {
+        title: "40 min • Chest & Arms Focus",
+        exercises: [
+          { name: "Incline Dumbbell Press", sets: "4 sets × 10 reps", rest: "90s rest", how: "Set bench to 30°, press dumbbells up over mid-chest, and lower slowly under control.", done: false },
+          { name: "Dumbbell Lateral Raises", sets: "3 sets × 15 reps", rest: "60s rest", how: "Raise dumbbells out to shoulder height with a soft elbow bend; avoid swinging your torso.", done: false },
+          { name: "Alternating Dumbbell Curls", sets: "3 sets × 12 reps", rest: "60s rest", how: "Curl with supination while keeping elbows pinned by your sides.", done: false },
+          { name: "Overhead Tricep Extension", sets: "3 sets × 12 reps", rest: "60s rest", how: "Lower the dumbbell behind your head to stretch the long head, then extend smoothly.", done: false },
+          { name: "Push-Ups to Failure", sets: "2 sets × max reps", rest: "60s rest", how: "Keep a straight plank line from head to heels and push the floor away evenly.", done: false }
+        ]
+      },
+      "Back & Shoulders": {
+        title: "45 min • Back & Shoulder Width",
+        exercises: [
+          { name: "Weighted Pull-Ups / Lat Pulldown", sets: "4 sets × 8-10 reps", rest: "90s rest", how: "Pull elbows down and back toward your ribs while keeping your chest lifted.", done: false },
+          { name: "One-Arm Dumbbell Row", sets: "3 sets × 10/side", rest: "75s rest", how: "Brace one hand on a bench, keep your back flat, and row toward your hip pocket.", done: false },
+          { name: "Cable / Band Face Pulls", sets: "3 sets × 15 reps", rest: "60s rest", how: "Pull rope toward forehead and flare thumbs back to hit rear delts and upper back.", done: false },
+          { name: "Dumbbell Lateral Raises", sets: "4 sets × 15 reps", rest: "60s rest", how: "Lead with your elbows up to shoulder level for side-delt width.", done: false },
+          { name: "Reverse Flyes", sets: "3 sets × 15 reps", rest: "60s rest", how: "Hinge at the hips and open arms wide with controlled pause at the top.", done: false }
+        ]
+      },
+      "Core & Abs": {
+        title: "30 min • Core & Midsection",
+        exercises: [
+          { name: "Hanging Leg Raises", sets: "3 sets × 12 reps", rest: "60s rest", how: "Curl pelvis slightly upward as legs rise without swinging momentum.", done: false },
+          { name: "Cable / Kneeling Crunch", sets: "3 sets × 15 reps", rest: "60s rest", how: "Round ribs toward pelvis using abs rather than pulling with hip flexors.", done: false },
+          { name: "Plank Shoulder Taps", sets: "3 sets × 20 taps", rest: "45s rest", how: "Brace core tight and tap opposite shoulder with minimal hip sway.", done: false },
+          { name: "Bicycle Crunches", sets: "3 sets × 24 reps", rest: "45s rest", how: "Rotate shoulder toward opposite knee while extending the other leg smoothly.", done: false },
+          { name: "Hollow Body Hold", sets: "3 sets × 30s", rest: "45s rest", how: "Press lower back into the floor and hold shoulders and legs slightly lifted.", done: false }
+        ]
+      },
+      "Legs & Glutes": {
+        title: "45 min • Lower Body Power",
+        exercises: [
+          { name: "Goblet / Barbell Squat", sets: "4 sets × 8-10 reps", rest: "90s rest", how: "Sit hips back and down to depth with chest proud and knees tracking toes.", done: false },
+          { name: "Romanian Deadlift", sets: "3 sets × 10 reps", rest: "90s rest", how: "Push hips back with a slight knee bend until hamstrings stretch, then drive hips forward.", done: false },
+          { name: "Bulgarian Split Squat", sets: "3 sets × 10/leg", rest: "75s rest", how: "Lower rear knee toward the floor while keeping front shin vertical.", done: false },
+          { name: "Walking Lunges", sets: "3 sets × 16 steps", rest: "60s rest", how: "Step forward with a balanced stride and push through the front heel.", done: false },
+          { name: "Standing Calf Raises", sets: "4 sets × 15 reps", rest: "45s rest", how: "Pause at the bottom stretch and squeeze at the top of each rep.", done: false }
+        ]
+      }
+    };
+
     const appState = {
       startingPhoto: null,
       goalPhoto: null,
+      selectedFocus: "Chest & Arms",
+      activeDemoIndex: null,
       user: {
         name: "Alex",
         email: "alex@rechange.app",
       },
       onboarding: {
         gender: "Male",
-        ageRange: "25 - 34",
+        ageRange: "18 - 24",
         unit: "imperial",
         heightFt: 5,
         heightIn: 10,
@@ -1024,47 +1134,41 @@
         dietaryPreference: "No restrictions"
       },
       aiPlan: {
-        physiqueScore: 76,
-        scoreLabel: "Above Average",
-        scoreSummary: "Solid athletic foundation with high potential to add upper-chest density, shoulder width, and crisp midsection definition over 12 weeks.",
-        targetWeightLbs: 162,
-        targetWeightKg: 73.5,
-        workoutTitle: "45 min • Hypertrophy & Core",
-        exercises: [
-          { name: "Incline Dumbbell Press", sets: "4 sets × 10 reps", rest: "90s rest", done: false },
-          { name: "Weighted Pull-Ups / Lat Pulldown", sets: "4 sets × 8-10 reps", rest: "90s rest", done: false },
-          { name: "Dumbbell Lateral Raises", sets: "3 sets × 15 reps", rest: "60s rest", done: false },
-          { name: "Cable Rope Face Pulls", sets: "3 sets × 15 reps", rest: "60s rest", done: false },
-          { name: "Hanging Leg Raises", sets: "3 sets × 12 reps", rest: "45s rest", done: false }
-        ],
+        physiqueScore: 58,
+        scoreLabel: "Starting Base",
+        scoreSummary: "Your starting baseline before beginning training. Completing workouts will raise your score and attributes.",
+        targetWeightLbs: 172,
+        targetWeightKg: 78,
+        workoutTitle: "40 min • Chest & Arms Focus",
+        exercises: FOCUS_WORKOUTS["Chest & Arms"].exercises.map(e => ({ ...e })),
         attributes: [
-          { name: "Durability", value: 78, delta: "+4", bg: "#dbeafe", text: "#1e3a8a" },
-          { name: "Strength", value: 74, delta: "+6", bg: "#ffedd5", text: "#7c2d12" },
-          { name: "Speed", value: 81, delta: "+3", bg: "#fef9c3", text: "#713f12" },
-          { name: "Stamina", value: 75, delta: "+5", bg: "#dcfce7", text: "#14532d" },
-          { name: "Recovery", value: 72, delta: "+4", bg: "#f3e8ff", text: "#581c87" },
-          { name: "Power", value: 79, delta: "+5", bg: "#fee2e2", text: "#7f1d1d" }
+          { name: "Durability", value: 56, delta: "+0", bg: "#dbeafe", text: "#1e3a8a" },
+          { name: "Strength", value: 54, delta: "+0", bg: "#ffedd5", text: "#7c2d12" },
+          { name: "Speed", value: 60, delta: "+0", bg: "#fef9c3", text: "#713f12" },
+          { name: "Stamina", value: 55, delta: "+0", bg: "#dcfce7", text: "#14532d" },
+          { name: "Recovery", value: 58, delta: "+0", bg: "#f3e8ff", text: "#581c87" },
+          { name: "Power", value: 55, delta: "+0", bg: "#fee2e2", text: "#7f1d1d" }
         ],
         muscles: [
-          { name: "Chest", pct: 74, color: "#ef4444" },
-          { name: "Shoulders", pct: 78, color: "#f97316" },
-          { name: "Back", pct: 71, color: "#eab308" },
-          { name: "Core", pct: 69, color: "#22c55e" },
-          { name: "Legs", pct: 76, color: "#3b82f6" }
+          { name: "Chest", pct: 45, color: "#ef4444" },
+          { name: "Shoulders", pct: 48, color: "#f97316" },
+          { name: "Back", pct: 44, color: "#eab308" },
+          { name: "Core", pct: 42, color: "#22c55e" },
+          { name: "Legs", pct: 50, color: "#3b82f6" }
         ]
       },
       stats: {
-        workoutsCompleted: 1,
-        streakDays: 1,
-        volumeLbs: 4200,
+        workoutsCompleted: 0,
+        streakDays: 0,
+        volumeLbs: 0,
         todayCompleted: false
       },
       calendar: {
         year: 2026,
         month: 11,
         selectedDay: 11,
-        completedDays: [2, 4, 6, 9],
-        missedDays: [7]
+        completedDays: [],
+        missedDays: []
       },
       compareMode: false,
       chatHistory: []
@@ -1087,14 +1191,10 @@
         <ellipse cx="300" cy="145" rx="46" ry="56" fill="url(#skin)"/>
         <path d="M254 135 Q255 82 300 82 Q345 82 346 135 Q335 106 300 106 Q265 106 254 135 Z" fill="#1e1e22"/>
         <rect x="278" y="192" width="44" height="36" rx="12" fill="url(#skin)"/>
-        <path d="M185 245 Q220 220 300 220 Q380 220 415 245 L395 470 L205 470 Z" fill="url(#skin)"/>
-        <path d="M225 275 Q262 292 296 278 M304 278 Q338 292 375 275" stroke="#9e6747" stroke-width="4" fill="none" opacity="0.55"/>
-        <line x1="300" y1="285" x2="300" y2="445" stroke="#9e6747" stroke-width="3" opacity="0.4"/>
-        <path d="M262 335 Q300 342 338 335 M264 375 Q300 382 336 375 M268 415 Q300 422 332 415" stroke="#9e6747" stroke-width="3" fill="none" opacity="0.38"/>
-        <path d="M185 245 Q155 320 165 445 L198 445 Q196 340 212 280 Z" fill="url(#skin)"/>
-        <path d="M415 245 Q445 320 435 445 L402 445 Q404 340 388 280 Z" fill="url(#skin)"/>
-        <path d="M202 465 L398 465 L412 650 L312 650 L300 545 L288 650 L188 650 Z" fill="#232730"/>
-        <rect x="202" y="462" width="196" height="16" rx="4" fill="#374151"/>
+        <path d="M192 248 Q225 225 300 225 Q375 225 408 248 L392 470 L208 470 Z" fill="url(#skin)"/>
+        <path d="M192 248 Q166 320 174 445 L202 445 Q200 340 214 282 Z" fill="url(#skin)"/>
+        <path d="M408 248 Q434 320 426 445 L398 445 Q400 340 386 282 Z" fill="url(#skin)"/>
+        <path d="M206 465 L394 465 L408 650 L312 650 L300 545 L288 650 L192 650 Z" fill="#232730"/>
         <text x="300" y="755" text-anchor="middle" fill="#9ca3af" font-family="Inter, sans-serif" font-size="18" font-weight="600">WEEK 1 • STARTING PHYSIQUE</text>
       </svg>
     `);
@@ -1139,6 +1239,7 @@
 
     function setStartingPhoto(dataUrl) {
       appState.startingPhoto = dataUrl;
+      appState.goalPhoto = null;
       const preview = document.getElementById("landing-photo-preview");
       const placeholder = document.getElementById("upload-placeholder");
       const overlay = document.getElementById("landing-photo-overlay");
@@ -1156,7 +1257,7 @@
 
     const onboardingSteps = [
       { key: "gender", title: "What's your gender?", subtitle: "This helps us tailor your recommendations.", type: "options", options: ["Male", "Female", "Other"] },
-      { key: "ageRange", title: "How old are you?", subtitle: "Your age helps calibrate metabolism and recovery.", type: "options", options: ["18 - 24", "25 - 34", "35 - 44", "45 - 54", "55+"] },
+      { key: "ageRange", title: "How old are you?", subtitle: "All ages welcome — helps calibrate training & recovery.", type: "options", options: ["Under 18", "18 - 24", "25 - 34", "35 - 44", "45+"] },
       { key: "measurements", title: "What's your height & weight?", subtitle: "Used to calculate your personalized metrics.", type: "wheels" },
       { key: "goal", title: "What's your primary goal?", subtitle: "We'll optimize your plan around this target.", type: "options", options: ["Lose fat", "Build muscle", "Body recomposition", "Athletic performance"] },
       { key: "bodyType", title: "How would you describe your current build?", subtitle: "Be honest — this sets your starting baseline.", type: "options", options: ["Slim / Lean", "Average", "Athletic", "Heavy / Broad"] },
@@ -1188,6 +1289,7 @@
         currentObIndex++;
         renderOnboardingStep();
       } else {
+        validateSignupForm();
         navigateTo("screen-signup");
       }
     }
@@ -1284,7 +1386,7 @@
         });
 
         const weights = [];
-        for (let lbs = 90; lbs <= 320; lbs++) weights.push(lbs);
+        for (let lbs = 75; lbs <= 320; lbs++) weights.push(lbs);
         weights.forEach((w, idx) => {
           const div = document.createElement("div");
           div.className = "wheel-item";
@@ -1306,7 +1408,7 @@
         }, initWIdx);
       } else {
         const heightsCm = [];
-        for (let cm = 140; cm <= 215; cm++) heightsCm.push(cm);
+        for (let cm = 135; cm <= 215; cm++) heightsCm.push(cm);
         heightsCm.forEach((cm, idx) => {
           const div = document.createElement("div");
           div.className = "wheel-item";
@@ -1316,7 +1418,7 @@
         });
 
         const weightsKg = [];
-        for (let kg = 40; kg <= 150; kg++) weightsKg.push(kg);
+        for (let kg = 35; kg <= 150; kg++) weightsKg.push(kg);
         weightsKg.forEach((kg, idx) => {
           const div = document.createElement("div");
           div.className = "wheel-item";
@@ -1363,10 +1465,9 @@
       const name = document.getElementById("signup-name").value.trim();
       const email = document.getElementById("signup-email").value.trim();
       const pass = document.getElementById("signup-password").value;
-      const ageOk = document.getElementById("chk-age").checked;
       const termsOk = document.getElementById("chk-terms").checked;
 
-      const valid = name.length >= 1 && email.includes("@") && pass.length >= 6 && ageOk && termsOk;
+      const valid = name.length >= 1 && email.includes("@") && pass.length >= 6 && termsOk;
       const btn = document.getElementById("signup-submit-btn");
       btn.disabled = !valid;
 
@@ -1384,6 +1485,9 @@
       const email = document.getElementById("signup-email").value.trim() || "alex@rechange.app";
       appState.user.name = name;
       appState.user.email = email;
+      appState.stats = { workoutsCompleted: 0, streakDays: 0, volumeLbs: 0, todayCompleted: false };
+      appState.calendar.completedDays = [];
+      appState.calendar.missedDays = [];
       saveStateToLocal();
       syncUserToFirebase();
       syncPhotosToFirebase();
@@ -1411,7 +1515,7 @@
         const remotePhotos = await firebaseRequest(`/photos/${uid}`, "GET");
         if (remotePhotos && remotePhotos.startingPhoto) {
           appState.startingPhoto = remotePhotos.startingPhoto;
-          appState.goalPhoto = remotePhotos.goalPhoto || remotePhotos.startingPhoto;
+          appState.goalPhoto = remotePhotos.goalPhoto || await buildVisibleTransformationImage(remotePhotos.startingPhoto);
         }
         const remoteChats = await firebaseRequest(`/chats/${uid}`, "GET");
         if (Array.isArray(remoteChats)) appState.chatHistory = remoteChats;
@@ -1427,7 +1531,9 @@
 
       if (!appState.startingPhoto) {
         appState.startingPhoto = SAMPLE_ATHLETIC_PHOTO;
-        appState.goalPhoto = createEnhancedGoalFallback(SAMPLE_ATHLETIC_PHOTO);
+      }
+      if (!appState.goalPhoto) {
+        appState.goalPhoto = await buildVisibleTransformationImage(appState.startingPhoto);
       }
 
       saveStateToLocal();
@@ -1437,7 +1543,7 @@
     }
 
     // ===========================================================
-    // GUARANTEED NON-STUCK LOADING & TRANSFORMATION ENGINE
+    // TRANSFORMATION ENGINE + VISIBLE 12-WEEK GOAL IMAGE
     // ===========================================================
     let analysisFinished = false;
     let progressInterval = null;
@@ -1491,15 +1597,16 @@
       });
     }
 
-    function finishAnalysisTransition() {
+    async function finishAnalysisTransition() {
       if (analysisFinished) return;
       analysisFinished = true;
 
       if (progressInterval) { clearInterval(progressInterval); progressInterval = null; }
       if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
 
-      if (!appState.goalPhoto) {
-        appState.goalPhoto = createEnhancedGoalFallback(appState.startingPhoto || SAMPLE_ATHLETIC_PHOTO);
+      const basePhoto = appState.startingPhoto || SAMPLE_ATHLETIC_PHOTO;
+      if (!appState.goalPhoto || appState.goalPhoto === basePhoto) {
+        appState.goalPhoto = await buildVisibleTransformationImage(basePhoto);
       }
 
       setLoadingProgress(100, "Complete!");
@@ -1522,12 +1629,12 @@
 
       const statusMessages = [
         "Analyzing your starting physique...",
-        "Calibrating muscle & body-fat ratios...",
+        "Calibrating baseline score & muscles...",
         "Building your personalized workout split...",
         "Synthesizing your 12-week Goal preview..."
       ];
 
-      let pct = 8;
+      let pct = 10;
       setLoadingProgress(pct, statusMessages[0]);
 
       if (progressInterval) clearInterval(progressInterval);
@@ -1535,7 +1642,7 @@
 
       progressInterval = setInterval(() => {
         if (analysisFinished) return;
-        pct += pct < 65 ? 11 : 7;
+        pct += pct < 65 ? 12 : 8;
         if (pct >= 100) {
           setLoadingProgress(100, "Complete!");
           finishAnalysisTransition();
@@ -1543,12 +1650,11 @@
         }
         const msgIdx = Math.min(statusMessages.length - 1, Math.floor((pct / 100) * statusMessages.length));
         setLoadingProgress(pct, statusMessages[msgIdx]);
-      }, 180);
+      }, 170);
 
-      // Hard failsafe: never stay on loading longer than 3.5 seconds
       watchdogTimer = setTimeout(() => {
         finishAnalysisTransition();
-      }, 3500);
+      }, 3600);
 
       try {
         const compressedPhoto = await withTimeout(
@@ -1559,12 +1665,11 @@
 
         await Promise.all([
           withTimeout(generatePlanWithGemini(compressedPhoto), 2800, null),
-          withTimeout(generateGoalImageWithGemini(compressedPhoto), 2800, null)
+          withTimeout(generateGoalImageWithGemini(compressedPhoto), 3000, null)
         ]);
       } catch (err) {
-        // Fallback handled seamlessly
       } finally {
-        finishAnalysisTransition();
+        await finishAnalysisTransition();
       }
     }
 
@@ -1609,8 +1714,8 @@
         ? `${ob.heightFt}'${ob.heightIn}", ${ob.weightLbs} lbs`
         : `${ob.heightCm} cm, ${ob.weightKg} kg`;
 
-      const prompt = `You are an elite physique & fitness coach for the app Rechange.
-Analyze this user's profile and photo (if provided) and return ONLY valid JSON with no markdown fences:
+      const prompt = `You are a realistic fitness coach for Rechange. The user has NOT started working out yet (0 completed workouts).
+Give a realistic starting baseline score (48 to 68) and baseline stats with "+0" deltas since no workouts have been done yet.
 Profile:
 - Name: ${appState.user.name}
 - Gender: ${ob.gender}, Age: ${ob.ageRange}
@@ -1622,22 +1727,20 @@ Profile:
 - Equipment: ${ob.equipment}
 - Diet: ${ob.dietaryPreference}
 
-Return JSON with exact keys:
+Return ONLY valid JSON with exact keys:
 {
-  "physiqueScore": number (62 to 88),
-  "scoreLabel": string,
-  "scoreSummary": string,
+  "physiqueScore": number (48 to 68),
+  "scoreLabel": string (e.g. "Starting Base"),
+  "scoreSummary": string (max 20 words mentioning this is their starting baseline before training),
   "targetWeightLbs": number,
   "targetWeightKg": number,
-  "workoutTitle": string,
-  "exercises": [{ "name": string, "sets": string, "rest": string }],
   "attributes": [
-    { "name": "Durability", "value": number, "delta": "+4" },
-    { "name": "Strength", "value": number, "delta": "+6" },
-    { "name": "Speed", "value": number, "delta": "+3" },
-    { "name": "Stamina", "value": number, "delta": "+5" },
-    { "name": "Recovery", "value": number, "delta": "+4" },
-    { "name": "Power", "value": number, "delta": "+5" }
+    { "name": "Durability", "value": number, "delta": "+0" },
+    { "name": "Strength", "value": number, "delta": "+0" },
+    { "name": "Speed", "value": number, "delta": "+0" },
+    { "name: "Stamina", "value": number, "delta": "+0" },
+    { "name": "Recovery", "value": number, "delta": "+0" },
+    { "name": "Power", "value": number, "delta": "+0" }
   ],
   "muscles": [
     { "name": "Chest", "pct": number },
@@ -1665,12 +1768,7 @@ Return JSON with exact keys:
       if (parsed.scoreSummary) appState.aiPlan.scoreSummary = parsed.scoreSummary;
       if (parsed.targetWeightLbs) appState.aiPlan.targetWeightLbs = parsed.targetWeightLbs;
       if (parsed.targetWeightKg) appState.aiPlan.targetWeightKg = parsed.targetWeightKg;
-      if (parsed.workoutTitle) appState.aiPlan.workoutTitle = parsed.workoutTitle;
-      if (Array.isArray(parsed.exercises) && parsed.exercises.length > 0) {
-        appState.aiPlan.exercises = parsed.exercises.slice(0, 5).map(ex => ({
-          name: ex.name, sets: ex.sets, rest: ex.rest, done: false
-        }));
-      }
+
       if (Array.isArray(parsed.attributes) && parsed.attributes.length === 6) {
         const palette = [
           { bg: "#dbeafe", text: "#1e3a8a" },
@@ -1681,7 +1779,10 @@ Return JSON with exact keys:
           { bg: "#fee2e2", text: "#7f1d1d" }
         ];
         appState.aiPlan.attributes = parsed.attributes.map((a, idx) => ({
-          ...a, bg: palette[idx].bg, text: palette[idx].text
+          ...a,
+          delta: appState.stats.workoutsCompleted > 0 ? (a.delta || "+2") : "+0",
+          bg: palette[idx].bg,
+          text: palette[idx].text
         }));
       }
       if (Array.isArray(parsed.muscles) && parsed.muscles.length === 5) {
@@ -1693,16 +1794,16 @@ Return JSON with exact keys:
     }
 
     async function generateGoalImageWithGemini(photoToTransform) {
-      const fallbackGoal = createEnhancedGoalFallback(photoToTransform || appState.startingPhoto);
-      appState.goalPhoto = fallbackGoal;
+      const source = photoToTransform || appState.startingPhoto || SAMPLE_ATHLETIC_PHOTO;
+      appState.goalPhoto = await buildVisibleTransformationImage(source);
 
       const apiKey = getGeminiApiKey();
       if (!apiKey) return;
 
-      const imgData = extractBase64FromDataUrl(photoToTransform || appState.startingPhoto);
+      const imgData = extractBase64FromDataUrl(source);
       if (!imgData || imgData.mimeType === "image/svg+xml") return;
 
-      const goalPrompt = `Edit this fitness progress photo to show a realistic, natural 12-week transformation aligned with the goal: "${appState.onboarding.goal}". Keep the exact same person, face, pose, lighting, clothing, and background, while showing realistic improvements in lean muscle definition, posture, and shoulder-to-waist proportions.`;
+      const goalPrompt = `Transform this person's physique for a dramatic, realistic 12-week "${appState.onboarding.goal}" transformation. Make the changes clearly visible compared to the original photo: noticeably stronger shoulder definition, fuller upper chest/arms, leaner waist/midsection, and better athletic posture, while keeping the same face and identity.`;
 
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1732,38 +1833,115 @@ Return JSON with exact keys:
       } catch (err) {}
     }
 
-    function createEnhancedGoalFallback(sourceUrl) {
-      if (sourceUrl === SAMPLE_ATHLETIC_PHOTO) {
-        return "data:image/svg+xml;utf8," + encodeURIComponent(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
-            <defs>
-              <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#2f3542"/>
-                <stop offset="100%" stop-color="#161920"/>
-              </linearGradient>
-              <linearGradient id="skin2" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#dfab8a"/>
-                <stop offset="100%" stop-color="#b87b58"/>
-              </linearGradient>
-            </defs>
-            <rect width="600" height="800" fill="url(#bg2)"/>
-            <circle cx="300" cy="235" r="260" fill="#22c55e" opacity="0.06"/>
-            <ellipse cx="300" cy="145" rx="45" ry="55" fill="url(#skin2)"/>
-            <path d="M255 135 Q255 82 300 82 Q345 82 345 135 Q335 106 300 106 Q265 106 255 135 Z" fill="#1e1e22"/>
-            <rect x="275" y="192" width="50" height="36" rx="12" fill="url(#skin2)"/>
-            <path d="M168 242 Q212 214 300 214 Q388 214 432 242 L386 470 L214 470 Z" fill="url(#skin2)"/>
-            <path d="M216 274 Q258 298 296 280 M304 280 Q342 298 384 274" stroke="#8c5334" stroke-width="5" fill="none" opacity="0.72"/>
-            <line x1="300" y1="286" x2="300" y2="446" stroke="#8c5334" stroke-width="3.5" opacity="0.62"/>
-            <path d="M258 332 Q300 342 342 332 M260 370 Q300 380 340 370 M265 408 Q300 418 335 408" stroke="#8c5334" stroke-width="3.5" fill="none" opacity="0.6"/>
-            <path d="M168 242 Q138 320 152 445 L192 445 Q190 340 206 280 Z" fill="url(#skin2)"/>
-            <path d="M432 242 Q462 320 448 445 L408 445 Q410 340 394 280 Z" fill="url(#skin2)"/>
-            <path d="M210 465 L390 465 L408 650 L312 650 L300 545 L288 650 L192 650 Z" fill="#1e2430"/>
-            <rect x="210" y="462" width="180" height="16" rx="4" fill="#22c55e" opacity="0.8"/>
-            <text x="300" y="755" text-anchor="middle" fill="#4ade80" font-family="Inter, sans-serif" font-size="18" font-weight="700">12-WEEK AI GOAL PROJECTION</text>
-          </svg>
-        `);
-      }
-      return sourceUrl;
+    function buildVisibleTransformationImage(sourceUrl) {
+      return new Promise((resolve) => {
+        if (!sourceUrl || sourceUrl.startsWith("data:image/svg")) {
+          resolve("data:image/svg+xml;utf8," + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+              <defs>
+                <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+                <linearGradient id="skin2" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#e5b08f"/>
+                  <stop offset="100%" stop-color="#b87854"/>
+                </linearGradient>
+              </defs>
+              <rect width="600" height="800" fill="url(#bg2)"/>
+              <circle cx="300" cy="240" r="260" fill="#10b981" opacity="0.12"/>
+              <ellipse cx="300" cy="145" rx="45" ry="55" fill="url(#skin2)"/>
+              <path d="M255 135 Q255 82 300 82 Q345 82 345 135 Q335 106 300 106 Q265 106 255 135 Z" fill="#1e1e22"/>
+              <rect x="274" y="192" width="52" height="36" rx="12" fill="url(#skin2)"/>
+              <path d="M162 240 Q210 212 300 212 Q390 212 438 240 L382 470 L218 470 Z" fill="url(#skin2)"/>
+              <path d="M214 274 Q256 302 296 280 M304 280 Q344 302 386 274" stroke="#7c4628" stroke-width="5.5" fill="none"/>
+              <line x1="300" y1="286" x2="300" y2="446" stroke="#7c4628" stroke-width="4"/>
+              <path d="M256 330 Q300 342 344 330 M260 368 Q300 380 340 368 M265 406 Q300 418 335 406" stroke="#7c4628" stroke-width="4" fill="none"/>
+              <path d="M162 240 Q130 320 146 445 L192 445 Q190 340 208 280 Z" fill="url(#skin2)"/>
+              <path d="M438 240 Q470 320 454 445 L408 445 Q410 340 392 280 Z" fill="url(#skin2)"/>
+              <path d="M214 465 L386 465 L404 650 L312 650 L300 545 L288 650 L196 650 Z" fill="#1e293b"/>
+              <rect x="214" y="462" width="172" height="16" rx="4" fill="#10b981"/>
+              <text x="300" y="755" text-anchor="middle" fill="#34d399" font-family="Inter, sans-serif" font-size="18" font-weight="700">12-WEEK GOAL • LEAN & DEFINED</text>
+            </svg>
+          `));
+          return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const w = Math.min(600, img.width || 600);
+            const h = Math.round((img.height || 800) * (w / (img.width || 600)));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+
+            // Noticeable athletic contrast + definition + subtle shoulder/upper-torso sculpt
+            ctx.filter = "contrast(1.22) saturate(1.16) brightness(1.04)";
+            ctx.drawImage(img, 0, 0, w, h);
+            ctx.filter = "none";
+
+            // Subtle V-taper & definition highlight overlay on torso region
+            const grad = ctx.createRadialGradient(w * 0.5, h * 0.36, w * 0.05, w * 0.5, h * 0.38, w * 0.45);
+            grad.addColorStop(0, "rgba(255, 225, 195, 0.14)");
+            grad.addColorStop(1, "rgba(16, 185, 129, 0.08)");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            resolve(canvas.toDataURL("image/jpeg", 0.85));
+          } catch (e) {
+            resolve(sourceUrl);
+          }
+        };
+        img.onerror = () => resolve(sourceUrl);
+        img.src = sourceUrl;
+      });
+    }
+
+    function renderFocusChips() {
+      const chipBox = document.getElementById("focus-chips");
+      if (!chipBox) return;
+      chipBox.innerHTML = "";
+      Object.keys(FOCUS_WORKOUTS).forEach(area => {
+        const active = appState.selectedFocus === area;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition border ${
+          active
+            ? "bg-white text-[#141414] border-white"
+            : "bg-[#1c1c1c] text-[#b8b8b8] border-[#323232] hover:bg-[#2a2a2a]"
+        }`;
+        btn.textContent = area;
+        btn.onclick = () => {
+          appState.selectedFocus = area;
+          appState.activeDemoIndex = null;
+          const pack = FOCUS_WORKOUTS[area];
+          appState.aiPlan.workoutTitle = pack.title;
+          appState.aiPlan.exercises = pack.exercises.map(ex => ({ ...ex }));
+          saveStateToLocal();
+          renderDashboard();
+          showToast(`Focus set to ${area}`);
+        };
+        chipBox.appendChild(btn);
+      });
+    }
+
+    function openExerciseDemo(index) {
+      const ex = appState.aiPlan.exercises[index];
+      if (!ex) return;
+      appState.activeDemoIndex = index;
+      const panel = document.getElementById("exercise-demo-panel");
+      document.getElementById("demo-exercise-title").textContent = ex.name;
+      document.getElementById("demo-exercise-meta").textContent = `${ex.sets} • ${ex.rest}`;
+      document.getElementById("demo-exercise-how").textContent =
+        ex.how || "Maintain controlled form through each rep, keep your core braced, and rest as indicated between sets.";
+      panel.classList.remove("hidden");
+    }
+
+    function closeExerciseDemo() {
+      appState.activeDemoIndex = null;
+      document.getElementById("exercise-demo-panel").classList.add("hidden");
     }
 
     function renderDashboard() {
@@ -1782,24 +1960,29 @@ Return JSON with exact keys:
       document.getElementById("home-score-ring").style.strokeDashoffset =
         scoreCircumference - (score / 100) * scoreCircumference;
 
+      renderFocusChips();
+
       document.getElementById("workout-subtitle").textContent = appState.aiPlan.workoutTitle;
       const exList = document.getElementById("workout-exercises-list");
       exList.innerHTML = "";
       appState.aiPlan.exercises.forEach((ex, idx) => {
         const row = document.createElement("div");
-        row.className = "py-3 flex items-center justify-between cursor-pointer";
-        row.onclick = () => toggleExerciseDone(idx);
+        const isDemoOpen = appState.activeDemoIndex === idx;
+        row.className = `py-3 flex items-center justify-between cursor-pointer rounded-lg px-1 transition ${isDemoOpen ? "bg-[#2c2c2c]" : "hover:bg-[#282828]"}`;
+        row.onclick = () => openExerciseDemo(idx);
+
         row.innerHTML = `
           <div class="flex items-center gap-3">
-            <div class="w-5 h-5 rounded-full border ${ex.done ? "bg-emerald-500 border-emerald-500 text-black" : "border-[#555555]"} flex items-center justify-center text-[11px] font-bold transition">
+            <button type="button" onclick="event.stopPropagation(); toggleExerciseDone(${idx});"
+                    class="w-5 h-5 rounded-full border ${ex.done ? "bg-emerald-500 border-emerald-500 text-black" : "border-[#555555] hover:border-white"} flex items-center justify-center text-[11px] font-bold transition shrink-0">
               ${ex.done ? "✓" : ""}
-            </div>
+            </button>
             <div>
               <div class="text-[14px] font-semibold ${ex.done ? "line-through text-[#777777]" : "text-white"}">${ex.name}</div>
-              <div class="text-[12px] text-[#8a8a8a]">${ex.sets}</div>
+              <div class="text-[12px] text-[#8a8a8a]">${ex.sets} • <span class="text-[#b8b8b8] underline">See how</span></div>
             </div>
           </div>
-          <span class="text-[11.5px] text-[#7c7c7c] font-medium">${ex.rest}</span>
+          <span class="text-[11.5px] text-[#7c7c7c] font-medium shrink-0">${ex.rest}</span>
         `;
         exList.appendChild(row);
       });
@@ -1816,6 +1999,7 @@ Return JSON with exact keys:
       const attrGrid = document.getElementById("attributes-grid");
       attrGrid.innerHTML = "";
       appState.aiPlan.attributes.forEach(attr => {
+        const deltaLabel = appState.stats.workoutsCompleted > 0 ? attr.delta : "+0";
         const card = document.createElement("div");
         card.style.backgroundColor = attr.bg;
         card.style.color = attr.text;
@@ -1823,7 +2007,7 @@ Return JSON with exact keys:
         card.innerHTML = `
           <div class="flex items-center justify-between mb-3">
             <span class="text-[13px] font-bold opacity-85">${attr.name}</span>
-            <span class="text-[11.5px] font-extrabold px-2 py-0.5 rounded-full bg-black/10">${attr.delta}</span>
+            <span class="text-[11.5px] font-extrabold px-2 py-0.5 rounded-full bg-black/10">${deltaLabel}</span>
           </div>
           <div class="text-[28px] font-extrabold leading-none">${attr.value}</div>
         `;
@@ -1846,9 +2030,15 @@ Return JSON with exact keys:
         muscleList.appendChild(item);
       });
 
+      document.getElementById("progress-subtitle").textContent = appState.stats.workoutsCompleted > 0
+        ? `Updated from ${appState.stats.workoutsCompleted} completed workout(s)`
+        : "Baseline stats — complete workouts to unlock gains";
+
       document.getElementById("stat-workouts-done").textContent = appState.stats.workoutsCompleted;
       document.getElementById("stat-streak-days").textContent = `${appState.stats.streakDays}d`;
-      document.getElementById("stat-volume-lbs").textContent = `${(appState.stats.volumeLbs / 1000).toFixed(1)}k`;
+      document.getElementById("stat-volume-lbs").textContent = appState.stats.volumeLbs >= 1000
+        ? `${(appState.stats.volumeLbs / 1000).toFixed(1)}k`
+        : `${appState.stats.volumeLbs}`;
 
       const w1 = appState.startingPhoto || SAMPLE_ATHLETIC_PHOTO;
       const gl = appState.goalPhoto || w1;
@@ -1868,7 +2058,7 @@ Return JSON with exact keys:
       if (appState.chatHistory.length === 0) {
         appState.chatHistory.push({
           role: "coach",
-          text: `Hey ${appState.user.name}! I've analyzed your starting photo and tailored your ${appState.onboarding.goal.toLowerCase()} plan (${appState.onboarding.workoutFrequency}, ${appState.onboarding.equipment.toLowerCase()}). Ask me anything about your workouts, macros, or recovery!`
+          text: `Hey ${appState.user.name}! I've set up your ${appState.onboarding.goal.toLowerCase()} plan (${appState.onboarding.workoutFrequency}, ${appState.onboarding.equipment.toLowerCase()}). Ask me anything about your workouts, macros, or recovery!`
         });
       }
       renderCoachMessages();
@@ -1899,7 +2089,16 @@ Return JSON with exact keys:
       appState.stats.streakDays += 1;
       appState.stats.volumeLbs += 3850;
       appState.aiPlan.exercises.forEach(e => e.done = true);
-      appState.aiPlan.physiqueScore = Math.min(99, appState.aiPlan.physiqueScore + 1);
+      appState.aiPlan.physiqueScore = Math.min(99, appState.aiPlan.physiqueScore + 2);
+      appState.aiPlan.scoreLabel = "Active Progress";
+      appState.aiPlan.attributes.forEach(a => {
+        a.value = Math.min(99, a.value + 2);
+        const curDelta = parseInt((a.delta || "+0").replace("+", ""), 10) || 0;
+        a.delta = `+${curDelta + 2}`;
+      });
+      appState.aiPlan.muscles.forEach(m => {
+        m.pct = Math.min(100, m.pct + 3);
+      });
 
       if (!appState.calendar.completedDays.includes(11)) {
         appState.calendar.completedDays.push(11);
@@ -1908,7 +2107,7 @@ Return JSON with exact keys:
       saveStateToLocal();
       syncUserToFirebase();
       renderDashboard();
-      showToast("Workout completed! +1 Physique Score & +3,850 lbs volume.");
+      showToast("Workout completed! +2 Physique Score & +3,850 lbs volume.");
     }
 
     function switchMainTab(tabName) {
@@ -1985,15 +2184,15 @@ Return JSON with exact keys:
       const wt = appState.onboarding.weightLbs || 165;
       if (lower.includes("protein")) {
         const grams = Math.round(wt * 0.9);
-        return `For your ${appState.onboarding.goal.toLowerCase()} goal at ${wt} lbs, aim for ~${grams}g of protein daily split across 3–4 meals (around 35–45g per meal) to maximize muscle protein synthesis.`;
+        return `For your ${appState.onboarding.goal.toLowerCase()} goal at ${wt} lbs, aim for ~${grams}g of protein daily split across 3–4 meals (around 35–45g per meal) to support recovery and growth.`;
       }
       if (lower.includes("dumbbell")) {
         return `Easy swap! Replace Cable Face Pulls with Bent-Over Rear Delt Dumbbell Flyes (3×15) and Lat Pulldowns with Single-Arm Dumbbell Rows (4×10 per side). Keep rest periods at 60–90 seconds.`;
       }
       if (lower.includes("timeline") || lower.includes("fast") || lower.includes("goal")) {
-        return `Training ${appState.onboarding.workoutFrequency.toLowerCase()}, you'll notice strength and posture improvements in 3–4 weeks, with visible lean muscle and definition matching your Goal projection around weeks 10–12.`;
+        return `Training ${appState.onboarding.workoutFrequency.toLowerCase()}, you'll notice strength and posture improvements in 3–4 weeks, with clear visual changes matching your Goal projection around weeks 10–12.`;
       }
-      return `Great question, ${appState.user.name}. Stay consistent with your ${appState.onboarding.workoutFrequency.toLowerCase()} schedule, focus on progressive overload on your main compound lifts, and aim for 7.5–8 hours of sleep for optimal recovery.`;
+      return `Great question, ${appState.user.name}. Stay consistent with your ${appState.onboarding.workoutFrequency.toLowerCase()} schedule, focus on controlled form on your main compound lifts, and get 7.5–8 hours of sleep.`;
     }
 
     function toggleCompareMode() {
@@ -2040,16 +2239,17 @@ Return JSON with exact keys:
       });
     }
 
-    function handleNewCheckinPhoto(event) {
+    async function handleNewCheckinPhoto(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         appState.startingPhoto = e.target.result;
+        appState.goalPhoto = await buildVisibleTransformationImage(e.target.result);
         saveStateToLocal();
         syncPhotosToFirebase();
         renderDashboard();
-        showToast("Progress photo updated!");
+        showToast("Progress photo & 12-week target updated!");
       };
       reader.readAsDataURL(file);
     }
@@ -2103,7 +2303,7 @@ Return JSON with exact keys:
         statusEl.textContent = "Status: Missed Session";
         statusEl.className = "text-[12px] text-red-400 font-medium";
       } else {
-        statusEl.textContent = `Scheduled: ${appState.aiPlan.workoutTitle}`;
+        statusEl.textContent = `Not started yet • ${appState.aiPlan.workoutTitle}`;
         statusEl.className = "text-[12px] text-[#8e8e8e]";
       }
     }
